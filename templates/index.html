@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YouTube Downloader</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0f0f0f;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #f1f1f1;
+    }
+
+    .card {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 16px;
+      padding: 40px;
+      width: 100%;
+      max-width: 520px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.5);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .logo svg { flex-shrink: 0; }
+
+    .logo h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    label {
+      display: block;
+      font-size: .8rem;
+      font-weight: 600;
+      color: #aaa;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      margin-bottom: 8px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      background: #111;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 12px 14px;
+      color: #f1f1f1;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color .2s;
+    }
+
+    input[type="text"]:focus { border-color: #ff0000; }
+    input[type="text"]::placeholder { color: #555; }
+
+    .format-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 20px;
+    }
+
+    .fmt-btn {
+      flex: 1;
+      background: #111;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 10px;
+      color: #aaa;
+      font-size: .85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .2s;
+      text-align: center;
+    }
+
+    .fmt-btn:hover { border-color: #ff0000; color: #f1f1f1; }
+    .fmt-btn.active { background: #ff0000; border-color: #ff0000; color: #fff; }
+
+    button.download-btn {
+      width: 100%;
+      margin-top: 24px;
+      background: #ff0000;
+      border: none;
+      border-radius: 8px;
+      padding: 14px;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .2s, opacity .2s;
+    }
+
+    button.download-btn:hover { background: #cc0000; }
+    button.download-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    .progress-wrap {
+      margin-top: 24px;
+      display: none;
+    }
+
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: .8rem;
+      color: #aaa;
+      margin-bottom: 8px;
+    }
+
+    .progress-bar-bg {
+      background: #222;
+      border-radius: 99px;
+      height: 6px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: #ff0000;
+      border-radius: 99px;
+      width: 0%;
+      transition: width .3s;
+    }
+
+    .result {
+      margin-top: 20px;
+      padding: 14px;
+      border-radius: 8px;
+      font-size: .9rem;
+      display: none;
+    }
+
+    .result.success {
+      background: #0d2b0d;
+      border: 1px solid #1a5c1a;
+      color: #6fcf6f;
+    }
+
+    .result.error {
+      background: #2b0d0d;
+      border: 1px solid #5c1a1a;
+      color: #cf6f6f;
+    }
+
+    .result a {
+      color: #6fcf6f;
+      font-weight: 700;
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">
+      <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+        <rect width="36" height="36" rx="8" fill="#ff0000"/>
+        <polygon points="14,11 26,18 14,25" fill="white"/>
+      </svg>
+      <h1>YouTube Downloader</h1>
+    </div>
+
+    <label for="url">Video URL</label>
+    <input type="text" id="url" placeholder="https://www.youtube.com/watch?v=..." />
+
+    <div class="format-row">
+      <div class="fmt-btn" data-fmt="mp4-720">720p</div>
+      <div class="fmt-btn active" data-fmt="mp4-1080">1080p</div>
+      <div class="fmt-btn" data-fmt="mp4-1440">1440p</div>
+      <div class="fmt-btn" data-fmt="mp4-4k">4K</div>
+      <div class="fmt-btn" data-fmt="mp4">Best</div>
+      <div class="fmt-btn" data-fmt="mp3">MP3</div>
+    </div>
+
+    <button class="download-btn" id="dlBtn">Download</button>
+
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-label">
+        <span id="statusText">Starting…</span>
+        <span id="pct">0%</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar" id="bar"></div>
+      </div>
+    </div>
+
+    <div class="result" id="result"></div>
+  </div>
+
+  <script>
+    let selectedFmt = "mp4";
+
+    document.querySelectorAll(".fmt-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".fmt-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedFmt = btn.dataset.fmt;
+      });
+    });
+
+    const dlBtn = document.getElementById("dlBtn");
+    const progressWrap = document.getElementById("progressWrap");
+    const bar = document.getElementById("bar");
+    const pct = document.getElementById("pct");
+    const statusText = document.getElementById("statusText");
+    const resultEl = document.getElementById("result");
+
+    dlBtn.addEventListener("click", async () => {
+      const url = document.getElementById("url").value.trim();
+      if (!url) return;
+
+      dlBtn.disabled = true;
+      resultEl.style.display = "none";
+      progressWrap.style.display = "block";
+      bar.style.width = "0%";
+      pct.textContent = "0%";
+      statusText.textContent = "Starting…";
+
+      const res = await fetch("/download", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, format: selectedFmt }),
+      });
+
+      const { job_id, error } = await res.json();
+      if (error) { showError(error); return; }
+
+      poll(job_id);
+    });
+
+    function poll(jobId) {
+      const interval = setInterval(async () => {
+        const res = await fetch(`/status/${jobId}`);
+        const job = await res.json();
+
+        if (job.status === "downloading") {
+          bar.style.width = job.progress + "%";
+          pct.textContent = job.progress + "%";
+          statusText.textContent = "Downloading…";
+        } else if (job.status === "processing") {
+          bar.style.width = "95%";
+          pct.textContent = "95%";
+          statusText.textContent = "Processing…";
+        } else if (job.status === "done") {
+          clearInterval(interval);
+          bar.style.width = "100%";
+          pct.textContent = "100%";
+          statusText.textContent = "Done!";
+          showSuccess(job.filename);
+        } else if (job.status === "error") {
+          clearInterval(interval);
+          showError(job.error);
+        }
+      }, 800);
+    }
+
+    function showSuccess(filename) {
+      dlBtn.disabled = false;
+      resultEl.className = "result success";
+      resultEl.style.display = "block";
+      resultEl.innerHTML = `Ready! <a href="/file/${encodeURIComponent(filename)}" download>Click here to save "${filename}"</a>`;
+    }
+
+    function showError(msg) {
+      dlBtn.disabled = false;
+      progressWrap.style.display = "none";
+      resultEl.className = "result error";
+      resultEl.style.display = "block";
+      resultEl.textContent = "Error: " + msg;
+    }
+  </script>
+</body>
+</html>
